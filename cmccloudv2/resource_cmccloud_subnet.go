@@ -24,6 +24,7 @@ func resourceSubnet() *schema.Resource {
 		},
 		SchemaVersion: 1,
 		Schema:        subnetSchema(),
+		CustomizeDiff: validateSubnetGateway,
 	}
 }
 
@@ -34,7 +35,8 @@ func resourceSubnetCreate(d *schema.ResourceData, meta interface{}) error {
 		"name":             d.Get("name").(string),
 		"ip_version":       d.Get("ip_version").(int),
 		"enable_dhcp":      d.Get("enable_dhcp").(bool),
-		"gateway_ip":       d.Get("gateway_ip").(string),
+		"enable_gateway":   d.Get("enable_gateway").(bool),
+		"gateway_ip":       getSubnetGatewayIP(d),
 		"route_table_id":   d.Get("route_table_id").(string),
 		"allocation_pools": d.Get("allocation_pools").([]interface{}),
 		"host_routes":      d.Get("host_routes").([]interface{}),
@@ -62,6 +64,7 @@ func resourceSubnetRead(d *schema.ResourceData, meta interface{}) error {
 	_ = d.Set("ip_version", subnet.IpVersion)
 	_ = d.Set("enable_dhcp", subnet.EnableDhcp)
 	_ = d.Set("gateway_ip", subnet.GatewayIP)
+	_ = d.Set("enable_gateway", subnet.GatewayIP != "")
 	_ = d.Set("allocation_pools", convertAllocationPools(subnet.AllocationPools))
 	_ = d.Set("host_routes", convertHostRoutes(subnet.HostRoutes))
 	_ = d.Set("dns_nameservers", subnet.DNSNameservers)
@@ -81,6 +84,7 @@ func resourceSubnetUpdate(d *schema.ResourceData, meta interface{}) error {
 	if d.HasChange("name") ||
 		d.HasChange("enable_dhcp") ||
 		d.HasChange("gateway_ip") ||
+		d.HasChange("enable_gateway") ||
 		d.HasChange("allocation_pools") ||
 		d.HasChange("host_routes") ||
 		d.HasChange("dns_nameservers") ||
@@ -89,7 +93,8 @@ func resourceSubnetUpdate(d *schema.ResourceData, meta interface{}) error {
 		_, err := client.Subnet.Update(id, map[string]interface{}{
 			"name":             d.Get("name").(string),
 			"enable_dhcp":      d.Get("enable_dhcp").(bool),
-			"gateway_ip":       d.Get("gateway_ip").(string),
+			"enable_gateway":   d.Get("enable_gateway").(bool),
+			"gateway_ip":       getSubnetGatewayIP(d),
 			"route_table_id":   d.Get("route_table_id").(string),
 			"allocation_pools": flatternAllocationPools(d.Get("allocation_pools").([]interface{})),
 			"host_routes":      flatternHostRoutes(d.Get("host_routes").([]interface{})),
@@ -121,6 +126,22 @@ func resourceSubnetDelete(d *schema.ResourceData, meta interface{}) error {
 func resourceSubnetImport(d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
 	err := resourceSubnetRead(d, meta)
 	return []*schema.ResourceData{d}, err
+}
+
+// getSubnetGatewayIP trả về gateway_ip gửi lên API; khi enable_gateway = false thì gateway_ip luôn để trống
+func getSubnetGatewayIP(d *schema.ResourceData) string {
+	if !d.Get("enable_gateway").(bool) {
+		return ""
+	}
+	return d.Get("gateway_ip").(string)
+}
+
+// validateSubnetGateway chặn cấu hình gateway_ip khi enable_gateway = false (báo lỗi ngay khi plan)
+func validateSubnetGateway(d *schema.ResourceDiff, meta interface{}) error {
+	if !d.Get("enable_gateway").(bool) && d.Get("gateway_ip").(string) != "" {
+		return errors.New("'gateway_ip' must not be set when 'enable_gateway' is false")
+	}
+	return nil
 }
 
 func flatternAllocationPools(pools []interface{}) []gocmcapiv2.AllocationPool {

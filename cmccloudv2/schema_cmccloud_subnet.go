@@ -66,7 +66,13 @@ func subnetSchema() map[string]*schema.Schema {
 			Type:         schema.TypeString,
 			Optional:     true,
 			ValidateFunc: validateIPAddress,
-			Description:  "The IP address of the gateway. Changing this updates the gateway IP of the existing subnet.",
+			Description:  "The IP address of the gateway. Changing this updates the gateway IP of the existing subnet. Must not be set when `enable_gateway` is false.",
+		},
+		"enable_gateway": {
+			Type:        schema.TypeBool,
+			Optional:    true,
+			Default:     true,
+			Description: "Whether the subnet has a gateway IP. Set to false to create the subnet without a gateway (`gateway_ip` is then left empty). Changing this enables or disables the gateway of the existing subnet. Defaults to true",
 		},
 		"route_table_id": {
 			Type:         schema.TypeString,
