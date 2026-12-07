@@ -212,15 +212,12 @@ func (c *Client) createRequest(params map[string]string, ctx context.Context) *r
 		params = make(map[string]string)
 	}
 
-	//c.apiKey = "vTMSG7F9mFKnNRYIz8eA9N9XrHJ4zP"
-	params["api_key"] = c.Configs.APIKey
-
-	//var obj interface{}
 	request := client.R().
 		SetContext(ctx).
 		SetHeader("Accept", "application/json").
 		SetHeader("Project-Id", c.Configs.ProjectId).
 		SetHeader("Region-Id", c.Configs.RegionId).
+		SetHeader("Api-Key", c.Configs.APIKey).
 		SetError(&APIError{}).
 		SetQueryParams(params)
 

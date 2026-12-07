@@ -97,10 +97,11 @@ func kubernetesv2NodeGroupSchema() map[string]*schema.Schema {
 			Description:  "The max pods of the node group, if enable_autoscale is true, this is required",
 		},
 		"init_current_node": {
-			Type:        schema.TypeInt,
-			Optional:    true,
-			ForceNew:    true,
-			Description: "Node count for initing node group",
+			Type: schema.TypeInt,
+			// Required: true,
+			Optional: true,
+			// ForceNew:    true,
+			Description: "Node count for node group",
 		},
 		"node_metadatas": {
 			Type:     schema.TypeList,

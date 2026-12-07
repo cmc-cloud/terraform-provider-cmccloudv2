@@ -86,6 +86,9 @@ func getAutoScaleConfig(d *schema.ResourceData, meta interface{}) (map[string]in
 		// "diskThreshold":   strconv.FormatFloat(diskThreshold, 'f', 2, 64) + "Gb",
 	}
 
+	if v, ok := d.GetOk("init_current_node"); ok {
+		params["currentNode"] = v.(int)
+	}
 	if !d.Get("enable_autoscale").(bool) {
 		params["maxNode"] = params["minNode"]
 	}
@@ -141,9 +144,10 @@ func resourceKubernetesv2NodeGroupCreate(d *schema.ResourceData, meta interface{
 	if v, ok := d.GetOk("max_pods"); ok {
 		params["maxPodPerNode"] = v.(int)
 	}
-	if v, ok := d.GetOk("init_current_node"); ok {
-		params["currentNode"] = v.(int)
-	}
+
+	// if v, ok := d.GetOk("init_current_node"); ok {
+	// 	params["currentNode"] = v.(int)
+	// }
 	if _, ok := d.GetOk("node_metadatas"); ok {
 		params["nodeMetadatas"] = d.Get("node_metadatas").([]interface{})
 	}
@@ -277,7 +281,8 @@ func resourceKubernetesv2NodeGroupRead(d *schema.ResourceData, meta interface{})
 func resourceKubernetesv2NodeGroupUpdate(d *schema.ResourceData, meta interface{}) error {
 	client := meta.(*CombinedConfig).goCMCClient()
 	cluster_id := d.Get("cluster_id").(string)
-	if d.HasChange("enable_autoscale") || d.HasChange("min_node") || d.HasChange("max_node") || d.HasChange("max_pods") || d.HasChange("cpu_threshold_percent") || d.HasChange("memory_threshold_percent") || d.HasChange("disk_threshold_percent") {
+
+	if d.HasChange("enable_autoscale") || d.HasChange("init_current_node") || d.HasChange("min_node") || d.HasChange("max_node") || d.HasChange("max_pods") || d.HasChange("cpu_threshold_percent") || d.HasChange("memory_threshold_percent") || d.HasChange("disk_threshold_percent") {
 		if d.Get("enable_autoscale").(bool) {
 			// kiem tra xem cluster co enable auto scale ko, neu ko enable => ko support
 			status, err := client.Kubernetesv2.GetStatus(cluster_id)
