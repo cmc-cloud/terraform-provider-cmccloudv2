@@ -86,9 +86,6 @@ func getAutoScaleConfig(d *schema.ResourceData, meta interface{}) (map[string]in
 		// "diskThreshold":   strconv.FormatFloat(diskThreshold, 'f', 2, 64) + "Gb",
 	}
 
-	if v, ok := d.GetOk("init_current_node"); ok {
-		params["currentNode"] = v.(int)
-	}
 	if !d.Get("enable_autoscale").(bool) {
 		params["maxNode"] = params["minNode"]
 	}
@@ -119,6 +116,10 @@ func resourceKubernetesv2NodeGroupCreate(d *schema.ResourceData, meta interface{
 
 	cluster_id := d.Get("cluster_id").(string)
 	params, flavor, err := getAutoScaleConfig(d, meta)
+	
+	if v, ok := d.GetOk("init_current_node"); ok {
+		params["currentNode"] = v.(int)
+	}
 	if err != nil {
 		return err
 	}
@@ -294,7 +295,10 @@ func resourceKubernetesv2NodeGroupUpdate(d *schema.ResourceData, meta interface{
 			}
 		}
 
-		params, _, err := getAutoScaleConfig(d, meta)
+		params, _, err := getAutoScaleConfig(d, meta)		
+		if v, ok := d.GetOk("init_current_node"); ok {
+			params["currentNodes"] = v.(int)
+		}
 		if err != nil {
 			return err
 		}
