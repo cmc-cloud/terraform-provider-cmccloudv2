@@ -54,7 +54,8 @@ resource "cmccloudv2_subnet" "subnet_1" {
 - `allocation_pools` (Block List) A block declaring the start and end range of the IP addresses available for use with DHCP in this subnet. Multiple allocation_pool blocks can be declared, providing the subnet with more than one range of IP addresses to use with DHCP. However, each IP range must be from the same CIDR that the subnet is part of (see [below for nested schema](#nestedblock--allocation_pools))
 - `dns_nameservers` (List of String) A list of DNS name server names used by hosts in this subnet. Changing this updates the DNS name servers for the existing subnet.
 - `enable_dhcp` (Boolean) The administrative state of the network. Changing this value enables or disables the DHCP capabilities of the existing subnet. Defaults to true
-- `gateway_ip` (String) The IP address of the gateway. Changing this updates the gateway IP of the existing subnet.
+- `enable_gateway` (Boolean) Whether the subnet has a gateway IP. Set to false to create the subnet without a gateway (`gateway_ip` is then left empty). Changing this enables or disables the gateway of the existing subnet. Defaults to true
+- `gateway_ip` (String) The IP address of the gateway. Changing this updates the gateway IP of the existing subnet. Must not be set when `enable_gateway` is false.
 - `host_routes` (Block List) A list of host routes to be injected into the metadata of the server. Multiple host_routes blocks can be declared (see [below for nested schema](#nestedblock--host_routes))
 - `ip_version` (Number) IP version, either 4 (default) or 6
 - `route_table_id` (String) The ID of the route table. Changing this updates the route table of the existing subnet.

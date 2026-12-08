@@ -95,7 +95,7 @@ resource "cmccloudv2_kubernetesv2_nodegroup" "nodegroup_2" {
 
 - `billing_mode` (String) The billing mode of the node group. A valid value is monthly or hourly.
 - `image_gpu_tag` (String) The image GPU tag of the node group
-- `init_current_node` (Number) Node count for initing node group
+- `init_current_node` (Number) Node count for node group
 - `max_node` (Number) The max node of the node group, if enable_autoscale is true, this is required
 - `max_pods` (Number) The max pods of the node group, if enable_autoscale is true, this is required
 - `max_unhealthy_percent` (Number) The max unhealthy percent of the node group, if enable_autohealing is true, this is required
