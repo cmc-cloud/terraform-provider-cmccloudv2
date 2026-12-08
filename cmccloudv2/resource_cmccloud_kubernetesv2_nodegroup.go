@@ -116,7 +116,7 @@ func resourceKubernetesv2NodeGroupCreate(d *schema.ResourceData, meta interface{
 
 	cluster_id := d.Get("cluster_id").(string)
 	params, flavor, err := getAutoScaleConfig(d, meta)
-	
+
 	if v, ok := d.GetOk("init_current_node"); ok {
 		params["currentNode"] = v.(int)
 	}
@@ -295,7 +295,7 @@ func resourceKubernetesv2NodeGroupUpdate(d *schema.ResourceData, meta interface{
 			}
 		}
 
-		params, _, err := getAutoScaleConfig(d, meta)		
+		params, _, err := getAutoScaleConfig(d, meta)
 		if v, ok := d.GetOk("init_current_node"); ok {
 			params["currentNodes"] = v.(int)
 		}
