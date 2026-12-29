@@ -116,6 +116,13 @@ func Provider() terraform.ResourceProvider {
 			"cmccloudv2_rds_cluster_database": resourceRdsClusterDatabase(),
 			"cmccloudv2_rds_cluster_user":     resourceRdsClusterUser(),
 
+			"cmccloudv2_managed_postgresql_instance":        resourceManagedPostgresqlInstance(),
+			"cmccloudv2_managed_postgresql_database":        resourceManagedPostgresqlDatabase(),
+			"cmccloudv2_managed_postgresql_role":            resourceManagedPostgresqlRole(),
+			"cmccloudv2_managed_postgresql_role_privilege":  resourceManagedPostgresqlRolePrivilege(),
+			"cmccloudv2_managed_postgresql_backup":          resourceManagedPostgresqlBackup(),
+			"cmccloudv2_managed_postgresql_config_template": resourceManagedPostgresqlConfigTemplate(),
+
 			"cmccloudv2_storage_gateway":   resourceStorageGateway(),
 			"cmccloudv2_keyvault":          resourceKeyVault(),
 			"cmccloudv2_apigateway":        resourceApiGateway(),
@@ -207,6 +214,9 @@ func Provider() terraform.ResourceProvider {
 			"cmccloudv2_devops_project":              datasourceDevopsProject(),
 			"cmccloudv2_container_registry_repo":     datasourceContainerRegistryRepository(),
 			"cmccloudv2_port":                        datasourcePort(),
+
+			"cmccloudv2_managed_postgresql_flavor":          datasourceManagedPostgresqlFlavor(),
+			"cmccloudv2_managed_postgresql_config_template": datasourceManagedPostgresqlConfigTemplate(),
 		},
 	}
 	p.ConfigureFunc = func(d *schema.ResourceData) (interface{}, error) {

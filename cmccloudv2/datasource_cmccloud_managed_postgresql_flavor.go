@@ -1,0 +1,83 @@
+package cmccloudv2
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/cmc-cloud/terraform-provider-cmccloudv2/gocmcapiv2"
+	"github.com/hashicorp/terraform-plugin-sdk/helper/schema"
+)
+
+func datasourceManagedPostgresqlFlavor() *schema.Resource {
+	return &schema.Resource{
+		Description: "Gets a flavor for `cmccloudv2_managed_postgresql_instance`",
+		Read:        datasourceManagedPostgresqlFlavorRead,
+		Schema: map[string]*schema.Schema{
+			"flavor_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Filter by id of the flavor",
+			},
+			"name": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Filter by name of the flavor (case-insensitive), match exactly",
+			},
+			"cpu": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Computed:    true,
+				Description: "Filter by number of vcpus of the flavor",
+			},
+			"ram": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Computed:    true,
+				Description: "Filter by ram size (GB) of the flavor",
+			},
+		},
+	}
+}
+
+func datasourceManagedPostgresqlFlavorRead(d *schema.ResourceData, meta interface{}) error {
+	flavors, err := getClient(meta).ManagedPostgresql.ListFlavors()
+	if err != nil {
+		return fmt.Errorf("error when get PostgreSQL flavors: %v", err)
+	}
+	var matched []gocmcapiv2.ManagedPostgresqlFlavor
+	for _, flavor := range flavors {
+		if v := d.Get("flavor_id").(string); v != "" && v != flavor.ID {
+			continue
+		}
+		if v := d.Get("name").(string); v != "" && !strings.EqualFold(v, flavor.Name) {
+			continue
+		}
+		if v := d.Get("cpu").(int); v != 0 && v != int(flavor.Vcpus) {
+			continue
+		}
+		if v := d.Get("ram").(int); v != 0 && v != int(flavor.RAM) {
+			continue
+		}
+		matched = append(matched, flavor)
+	}
+	if err := checkManagedPostgresqlSingleResult(len(matched)); err != nil {
+		return err
+	}
+	d.SetId(matched[0].ID)
+	_ = d.Set("flavor_id", matched[0].ID)
+	_ = d.Set("name", matched[0].Name)
+	_ = d.Set("cpu", int(matched[0].Vcpus))
+	_ = d.Set("ram", int(matched[0].RAM))
+	return nil
+}
+
+func checkManagedPostgresqlSingleResult(count int) error {
+	if count < 1 {
+		return fmt.Errorf("your query returned no results. Please change your search criteria and try again")
+	}
+	if count > 1 {
+		return fmt.Errorf("your query returned more than one result. Please try a more specific search criteria")
+	}
+	return nil
+}

@@ -1,0 +1,1 @@
+terraform import cmccloudv2_managed_postgresql_config_template.prod 5f71a7d2-d189-4475-a5cc-e45af49b30b8

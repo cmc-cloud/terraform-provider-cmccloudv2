@@ -290,3 +290,51 @@ func validatePassword(val interface{}, key string) (warns []string, errs []error
 	}
 	return
 }
+
+// số nguyên trong khoảng [min, max] và là bội số của step
+func validateIntStep(min, max, step int) schema.SchemaValidateFunc {
+	return func(v interface{}, k string) (warnings []string, errors []error) {
+		n := v.(int)
+		if n < min || n > max || n%step != 0 {
+			errors = append(errors, fmt.Errorf("%s must be a multiple of %d between %d and %d, got %d", k, step, min, max, n))
+		}
+		return
+	}
+}
+
+func validateZeroOrIntStep(min, max, step int) schema.SchemaValidateFunc {
+	return func(v interface{}, k string) (warnings []string, errors []error) {
+		if v.(int) == 0 {
+			return nil, nil
+		}
+		return validateIntStep(min, max, step)(v, k)
+	}
+}
+
+func validatePasswordRules(v interface{}, k string, rules [][2]string) (warnings []string, errors []error) {
+	for _, rule := range rules {
+		if !regexp.MustCompile(rule[0]).MatchString(v.(string)) {
+			errors = append(errors, fmt.Errorf("%s %s", k, rule[1]))
+		}
+	}
+	return
+}
+
+func validateManagedPostgresqlAdminPassword(v interface{}, k string) (warnings []string, errors []error) {
+	return validatePasswordRules(v, k, [][2]string{
+		{`^.{12,}$`, "must have at least 12 characters"},
+		{`[A-Z]`, "must have at least one uppercase letter"},
+		{`[a-z]`, "must have at least one lowercase letter"},
+		{`[0-9]`, "must have at least one number"},
+		{`[^A-Za-z0-9]`, "must have at least one special character"},
+	})
+}
+
+func validateManagedPostgresqlRolePassword(v interface{}, k string) (warnings []string, errors []error) {
+	return validatePasswordRules(v, k, [][2]string{
+		{`^[A-Za-z0-9]{8,32}$`, "must have 8 to 32 letters and numbers, special characters are not allowed"},
+		{`[A-Z]`, "must have at least one uppercase letter"},
+		{`[a-z]`, "must have at least one lowercase letter"},
+		{`[0-9]`, "must have at least one number"},
+	})
+}

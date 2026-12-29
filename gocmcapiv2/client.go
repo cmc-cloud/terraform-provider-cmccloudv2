@@ -94,6 +94,7 @@ type Client struct {
 	KafkaInstance              KafkaInstanceService
 	OpenSearch                 OpenSearchService
 	RdsCluster                 RdsClusterService
+	ManagedPostgresql          ManagedPostgresqlService
 	Tag                        TagService
 	StorageGateway             StorageGatewayService
 	DBv2                       DBv2Service
@@ -178,6 +179,7 @@ func NewClient(configs ClientConfigs) (*Client, error) {
 	c.KafkaInstance = &kafkainstance{client: c}
 	c.OpenSearch = &opensearch{client: c}
 	c.RdsCluster = &rdscluster{client: c}
+	c.ManagedPostgresql = &managedPostgresql{client: c}
 	c.DatabaseAutoBackup = &databaseautobackup{client: c}
 	c.DatabaseConfiguration = &databaseconfiguration{client: c}
 	c.SecurityGroup = &securitygroup{client: c}
@@ -247,6 +249,11 @@ func (c *Client) parseResponse(response *resty.Response, err error) (string, err
 			}
 			return restext, fmt.Errorf("error %d: %s", apiError.Error.ErrorCode, apiError.Error.ErrorText)
 		}
+	}
+
+	// các api này luôn trả lỗi bằng http status, còn dữ liệu hợp lệ (tên config, database, role...) có thể chứa "code", "message"
+	if response.IsSuccess() && (strings.Contains(requestURL, "/postgresql/") || strings.Contains(requestURL, "/db2/configuration/postgresql")) {
+		return restext, nil
 	}
 
 	if strings.Contains(restext, "code") && strings.Contains(restext, "message") {

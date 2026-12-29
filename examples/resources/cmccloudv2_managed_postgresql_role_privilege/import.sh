@@ -1,0 +1,1 @@
+terraform import cmccloudv2_managed_postgresql_role_privilege.report_orders e8d3f389-4008-4b54-a1c1-f4152b73878e/role/report/database/orders
