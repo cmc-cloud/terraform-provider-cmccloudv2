@@ -32,13 +32,13 @@ resource "cmccloudv2_managed_postgresql_config_template" "prod" {
 }
 
 resource "cmccloudv2_managed_postgresql_instance" "main" {
-  name             = "pg-main"
-  billing_mode     = "monthly"
-  version          = "17.12"
-  deployment_model = "master-slave"
-  flavor_id        = data.cmccloudv2_managed_postgresql_flavor.small.id
-  lb_subnet_id     = "f9de9530-1000-43f1-98ec-2c97dc49020f"
-  admin_password   = var.admin_password
+  name           = "pg-main"
+  billing_mode   = "monthly"
+  version        = "17.12"
+  mode           = "master-slave"
+  flavor_id      = data.cmccloudv2_managed_postgresql_flavor.small.id
+  lb_subnet_id   = "f9de9530-1000-43f1-98ec-2c97dc49020f"
+  admin_password = var.admin_password
 
   volume_size                = 20
   enable_storage_autoscaling = true
@@ -74,7 +74,7 @@ resource "cmccloudv2_managed_postgresql_instance" "restored" {
   name               = "pg-restored"
   billing_mode       = cmccloudv2_managed_postgresql_instance.main.billing_mode
   version            = cmccloudv2_managed_postgresql_instance.main.version
-  deployment_model   = cmccloudv2_managed_postgresql_instance.main.deployment_model
+  mode               = cmccloudv2_managed_postgresql_instance.main.mode
   flavor_id          = data.cmccloudv2_managed_postgresql_flavor.small.id
   lb_subnet_id       = cmccloudv2_managed_postgresql_instance.main.lb_subnet_id
   config_template_id = cmccloudv2_managed_postgresql_instance.main.config_template_id
@@ -108,7 +108,6 @@ resource "cmccloudv2_managed_postgresql_instance" "restored" {
 - `backup_creation_cron` (String) Cron expression (5 fields) of the backup schedule. Default is `0 2 * * *`
 - `config_template_id` (String) ID of the configuration template to copy settings from when the instance is created. Later changes of the template do not affect the instance. Changing this creates a new instance, use `configs` to change the settings of a running instance
 - `configs` (Map of String) Settings to apply on the running instance. Only the settings listed here are managed; removing one keeps its current value on the instance. Settings that can only be set at creation must be set in a configuration template. Settings that have their own argument, such as `max_connections` or `work_mem`, are not allowed here
-- `deployment_model` (String) Deployment model: `standalone`, `master-slave` or `cluster`. Default is `standalone`. Changing this creates a new instance
 - `enable_audit` (Boolean) Whether to enable audit logging. Default is `false`. Changing this creates a new instance
 - `enable_backup` (Boolean) Whether to back up the instance on a schedule. Default is `true`
 - `enable_lb_internal` (Boolean) Whether the endpoints of the instance are internal only. Default is `true`. Changing this creates a new instance
@@ -123,6 +122,7 @@ resource "cmccloudv2_managed_postgresql_instance" "restored" {
 - `log_min_duration_statement` (Number) Statements that run at least this number of milliseconds are logged, `-1` to disable. Default is `20000`
 - `maintenance_work_mem` (Number) Memory for maintenance operations in MB, from 64 to 2048 and not more than 5% of RAM. If not set, the service chooses a value
 - `max_connections` (Number) Maximum number of connections, from 100 to 5000. If not set, the service chooses a value. Changing this may restart the instance, see `allow_config_restart`
+- `mode` (String) Deployment model: `standalone`, `master-slave` or `cluster`. Default is `standalone`. Changing this creates a new instance
 - `mtls` (String) Encryption of client connections: `none`, `tls` or `mtls`. Default is `none`. Changing this creates a new instance
 - `readonly_domain` (String) Domain name of the read-only endpoint. Default is `<name>-ro.internal`. Changing this creates a new instance
 - `readwrite_domain` (String) Domain name of the read-write endpoint. Default is `<name>-rw.internal`. Changing this creates a new instance

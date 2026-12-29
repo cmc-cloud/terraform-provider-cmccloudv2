@@ -47,18 +47,18 @@ func resourceManagedPostgresqlRoleCreate(d *schema.ResourceData, meta interface{
 	params := getManagedPostgresqlRoleParams(d)
 	params["name"] = name
 	params["password"] = d.Get("password").(string)
-	err := withManagedPostgresqlInstance(d, meta, instanceId, d.Timeout(schema.TimeoutCreate), func() error {
+	err := withManagedDatabaseInstance(managedPostgresqlEngine, d, meta, instanceId, d.Timeout(schema.TimeoutCreate), func() error {
 		return getClient(meta).ManagedPostgresql.CreateRole(instanceId, params)
 	})
 	if err != nil {
 		return fmt.Errorf("error creating PostgreSQL role [%s]: %v", name, err)
 	}
-	d.SetId(buildManagedPostgresqlChildID(instanceId, managedPostgresqlRoleKind, name))
+	d.SetId(buildManagedDatabaseChildID(instanceId, managedPostgresqlRoleKind, name))
 	return resourceManagedPostgresqlRoleRead(d, meta)
 }
 
 func resourceManagedPostgresqlRoleRead(d *schema.ResourceData, meta interface{}) error {
-	instanceId, name, err := parseManagedPostgresqlChildID(d.Id(), managedPostgresqlRoleKind)
+	instanceId, name, err := parseManagedDatabaseChildID(d.Id(), managedPostgresqlRoleKind)
 	if err != nil {
 		return err
 	}
@@ -84,7 +84,7 @@ func resourceManagedPostgresqlRoleRead(d *schema.ResourceData, meta interface{})
 }
 
 func resourceManagedPostgresqlRoleUpdate(d *schema.ResourceData, meta interface{}) error {
-	instanceId, name, err := parseManagedPostgresqlChildID(d.Id(), managedPostgresqlRoleKind)
+	instanceId, name, err := parseManagedDatabaseChildID(d.Id(), managedPostgresqlRoleKind)
 	if err != nil {
 		return err
 	}
@@ -92,7 +92,7 @@ func resourceManagedPostgresqlRoleUpdate(d *schema.ResourceData, meta interface{
 	if d.HasChange("password") {
 		params["password"] = d.Get("password").(string) // rỗng = giữ mật khẩu cũ
 	}
-	err = withManagedPostgresqlInstance(d, meta, instanceId, d.Timeout(schema.TimeoutUpdate), func() error {
+	err = withManagedDatabaseInstance(managedPostgresqlEngine, d, meta, instanceId, d.Timeout(schema.TimeoutUpdate), func() error {
 		return getClient(meta).ManagedPostgresql.UpdateRole(instanceId, name, params)
 	})
 	if err != nil {
@@ -102,11 +102,11 @@ func resourceManagedPostgresqlRoleUpdate(d *schema.ResourceData, meta interface{
 }
 
 func resourceManagedPostgresqlRoleDelete(d *schema.ResourceData, meta interface{}) error {
-	instanceId, name, err := parseManagedPostgresqlChildID(d.Id(), managedPostgresqlRoleKind)
+	instanceId, name, err := parseManagedDatabaseChildID(d.Id(), managedPostgresqlRoleKind)
 	if err != nil {
 		return err
 	}
-	err = withManagedPostgresqlInstance(d, meta, instanceId, d.Timeout(schema.TimeoutDelete), func() error {
+	err = withManagedDatabaseInstance(managedPostgresqlEngine, d, meta, instanceId, d.Timeout(schema.TimeoutDelete), func() error {
 		return getClient(meta).ManagedPostgresql.DeleteRole(instanceId, name)
 	})
 	if err != nil && !errors.Is(err, gocmcapiv2.ErrNotFound) {

@@ -2,7 +2,6 @@ package cmccloudv2
 
 import (
 	"regexp"
-	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-sdk/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/helper/validation"
@@ -29,7 +28,7 @@ func managedPostgresqlInstanceSchema() map[string]*schema.Schema {
 			ForceNew:    true,
 			Description: "Full version of PostgreSQL, for example `17.12`. An unsupported version is rejected in the plan with the list of available versions. Changing this creates a new instance",
 		},
-		"deployment_model": {
+		"mode": {
 			Type:         schema.TypeString,
 			Optional:     true,
 			ForceNew:     true,
@@ -68,7 +67,7 @@ func managedPostgresqlInstanceSchema() map[string]*schema.Schema {
 			Type:             schema.TypeInt,
 			Required:         true,
 			ValidateFunc:     validateIntStep(20, 2000, 10),
-			DiffSuppressFunc: suppressManagedPostgresqlAutoscaledSize("enable_storage_autoscaling"),
+			DiffSuppressFunc: suppressManagedDatabaseAutoscaledSize("enable_storage_autoscaling"),
 			Description:      "Size of the data volume in GB, from 20 to 2000, a multiple of 10. It can not be decreased. When `enable_storage_autoscaling` is `true`, a volume that has grown above this value is not reported as a change",
 		},
 		"wal_storage_size": {
@@ -76,7 +75,7 @@ func managedPostgresqlInstanceSchema() map[string]*schema.Schema {
 			Optional:         true,
 			Default:          10,
 			ValidateFunc:     validateIntStep(10, 1000, 10),
-			DiffSuppressFunc: suppressManagedPostgresqlAutoscaledSize("enable_wal_storage_autoscaling"),
+			DiffSuppressFunc: suppressManagedDatabaseAutoscaledSize("enable_wal_storage_autoscaling"),
 			Description:      "Size of the WAL volume in GB, from 10 to 1000, a multiple of 10. Default is `10`. It can not be decreased. When `enable_wal_storage_autoscaling` is `true`, a volume that has grown above this value is not reported as a change",
 		},
 		"enable_storage_autoscaling": {
@@ -336,14 +335,5 @@ func managedPostgresqlInstanceSchema() map[string]*schema.Schema {
 			Computed:    true,
 			Description: "Created time",
 		},
-	}
-}
-
-// ổ đĩa đã được autoscaling tăng lên lớn hơn giá trị trong .tf => không coi là thay đổi
-func suppressManagedPostgresqlAutoscaledSize(enableKey string) schema.SchemaDiffSuppressFunc {
-	return func(k, old, new string, d *schema.ResourceData) bool {
-		oldSize, err1 := strconv.Atoi(old)
-		newSize, err2 := strconv.Atoi(new)
-		return err1 == nil && err2 == nil && d.Id() != "" && oldSize > newSize && d.Get(enableKey).(bool)
 	}
 }

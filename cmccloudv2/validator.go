@@ -338,3 +338,14 @@ func validateManagedPostgresqlRolePassword(v interface{}, k string) (warnings []
 		{`[0-9]`, "must have at least one number"},
 	})
 }
+
+func validateManagedMysqlUserPassword(v interface{}, k string) (warnings []string, errors []error) {
+	return validatePasswordRules(v, k, [][2]string{
+		{`^.{12,}$`, "must have at least 12 characters"},
+		{`[A-Z]`, "must have at least one uppercase letter"},
+		{`[a-z]`, "must have at least one lowercase letter"},
+		{`[0-9]`, "must have at least one number"},
+		{`[^A-Za-z0-9]`, "must have at least one special character"},
+		{`^[A-Za-z0-9!@#%^&*()_+\-=\[\]{}.<>?~]*$`, "contains a character that is not allowed, allowed special characters: !@#%^&*()_+-=[]{}.<>?~"},
+	})
+}

@@ -33,7 +33,7 @@ func resourceManagedPostgresqlInstance() *schema.Resource {
 
 // các trường chỉ đặt được khi tạo, instance restore luôn giống instance nguồn
 var managedPostgresqlCreateOnlyKeys = []string{
-	"billing_mode", "version", "deployment_model", "lb_subnet_id", "enable_lb_internal", "enable_pitr",
+	"billing_mode", "version", "mode", "lb_subnet_id", "enable_lb_internal", "enable_pitr",
 	"enable_timescale", "enable_audit", "enable_log_connections", "enable_log_disconnections",
 	"mtls", "storage_encryption", "config_template_id",
 }
@@ -53,11 +53,6 @@ var managedPostgresqlSettingKeys = []string{
 // các trường không khai báo thì hệ thống tự chọn giá trị
 var managedPostgresqlServiceDefaultKeys = map[string]bool{"work_mem": true, "maintenance_work_mem": true, "max_connections": true}
 
-// *schema.ResourceData hoặc *schema.ResourceDiff
-type managedPostgresqlGetter interface {
-	Get(key string) interface{}
-}
-
 // getManagedPostgresqlInstanceValues chuyển dữ liệu của api sang các trường trong schema
 func getManagedPostgresqlInstanceValues(c gocmcapiv2.ManagedPostgresqlInstance) map[string]interface{} {
 	mtls := c.Mtls
@@ -68,7 +63,7 @@ func getManagedPostgresqlInstanceValues(c gocmcapiv2.ManagedPostgresqlInstance) 
 		"name":                                c.Name,
 		"billing_mode":                        c.BillingMode,
 		"version":                             c.Version,
-		"deployment_model":                    c.DeploymentModel,
+		"mode":                                c.DeploymentModel,
 		"flavor_id":                           c.FlavorID,
 		"lb_subnet_id":                        c.LbSubnetID,
 		"enable_lb_internal":                  bool(c.EnableLbInternal),
@@ -131,14 +126,14 @@ func customizeManagedPostgresqlInstanceDiff(diff *schema.ResourceDiff, meta inte
 }
 
 func checkManagedPostgresqlInstanceCreate(diff *schema.ResourceDiff, meta interface{}) error {
-	restore := getFirstManagedPostgresqlRestore(diff)
+	restore := getFirstManagedDatabaseRestore(diff)
 	if restore == nil {
 		if diff.NewValueKnown("admin_password") && diff.Get("admin_password").(string) == "" {
 			return fmt.Errorf("`admin_password` is required unless `restore` is set")
 		}
 		// instance restore dùng version của instance nguồn, có thể không còn trong danh sách
 		if meta != nil && diff.NewValueKnown("version") {
-			if err := checkManagedPostgresqlVersion(getClient(meta), diff.Get("version").(string)); err != nil {
+			if err := checkManagedDatabaseVersion(managedPostgresqlEngine, meta, diff.Get("version").(string)); err != nil {
 				return err
 			}
 		}
@@ -162,36 +157,7 @@ func checkManagedPostgresqlInstanceCreate(diff *schema.ResourceDiff, meta interf
 	if meta == nil || !diff.NewValueKnown("configs") || len(configs) == 0 {
 		return nil
 	}
-	options, err := getClient(meta).ManagedPostgresql.GetConfigOptions()
-	if err != nil {
-		return fmt.Errorf("error reading the list of supported configs: %v", err)
-	}
-	fields := indexManagedPostgresqlFields(options)
-	for name := range configs {
-		field, ok := fields[name]
-		if !ok {
-			return fmt.Errorf("config `%s` is not supported", name)
-		}
-		if field.IsBootstrap() {
-			return fmt.Errorf("config `%s` can only be set when the instance is created, please set it in a configuration template", name)
-		}
-	}
-	return nil
-}
-
-func checkManagedPostgresqlVersion(client *gocmcapiv2.Client, version string) error {
-	versions, err := client.ManagedPostgresql.ListVersions()
-	if err != nil {
-		return fmt.Errorf("error reading the list of PostgreSQL versions: %v", err)
-	}
-	available := []string{}
-	for _, item := range versions {
-		if item.ID == version {
-			return nil
-		}
-		available = append(available, item.ID)
-	}
-	return fmt.Errorf("version `%s` is not supported, available versions: %s", version, strings.Join(available, ", "))
+	return checkManagedDatabaseConfigNames(managedPostgresqlEngine, meta, configs)
 }
 
 func checkManagedPostgresqlInstanceUpdate(diff *schema.ResourceDiff, meta interface{}) error {
@@ -223,22 +189,14 @@ func checkManagedPostgresqlInstanceUpdate(diff *schema.ResourceDiff, meta interf
 	if err != nil {
 		return err
 	}
-	if names := getManagedPostgresqlRestartConfigs(changed, fields); len(names) > 0 && !diff.Get("allow_config_restart").(bool) {
+	if names := getManagedDatabaseRestartConfigs(changed, fields); len(names) > 0 && !diff.Get("allow_config_restart").(bool) {
 		return fmt.Errorf("changing `%s` restarts the nodes of the instance one by one and may interrupt connections, set `allow_config_restart = true` to confirm", strings.Join(names, "`, `"))
 	}
 	return nil
 }
 
-func getFirstManagedPostgresqlRestore(d managedPostgresqlGetter) map[string]interface{} {
-	items := d.Get("restore").([]interface{})
-	if len(items) == 0 || items[0] == nil {
-		return nil
-	}
-	return items[0].(map[string]interface{})
-}
-
 // getManagedPostgresqlConfigChanges trả về các config (gồm cả max_connections) cần gửi lên api Configuration
-func getManagedPostgresqlConfigChanges(d managedPostgresqlGetter, fields managedPostgresqlFields) (map[string]interface{}, error) {
+func getManagedPostgresqlConfigChanges(d managedDatabaseGetter, fields managedDatabaseFields) (map[string]interface{}, error) {
 	desired := map[string]interface{}{}
 	for name, value := range d.Get("configs").(map[string]interface{}) {
 		desired[name] = value
@@ -252,12 +210,12 @@ func getManagedPostgresqlConfigChanges(d managedPostgresqlGetter, fields managed
 	if fields == nil {
 		return nil, fmt.Errorf("this instance does not support configuration update")
 	}
-	return getChangedManagedPostgresqlConfigs(desired, fields)
+	return getChangedManagedDatabaseConfigs(desired, fields)
 }
 
 // checkManagedPostgresqlRestoreSource: api restore chép toàn bộ thông tin từ instance nguồn, nên các trường không sửa được
 // phải giống instance nguồn, nếu không terraform sẽ đòi tạo lại instance ngay sau khi restore
-func checkManagedPostgresqlRestoreSource(d managedPostgresqlGetter, source gocmcapiv2.ManagedPostgresqlInstance, isKnown func(key string) bool) error {
+func checkManagedPostgresqlRestoreSource(d managedDatabaseGetter, source gocmcapiv2.ManagedPostgresqlInstance, isKnown func(key string) bool) error {
 	values := getManagedPostgresqlInstanceValues(source)
 	errs := []string{}
 	for _, key := range managedPostgresqlCreateOnlyKeys {
@@ -287,7 +245,7 @@ func checkManagedPostgresqlRestoreSource(d managedPostgresqlGetter, source gocmc
 // ---------------------------------------------------------------------
 
 func resourceManagedPostgresqlInstanceCreate(d *schema.ResourceData, meta interface{}) error {
-	restore := getFirstManagedPostgresqlRestore(d)
+	restore := getFirstManagedDatabaseRestore(d)
 	var err error
 	if restore != nil {
 		err = restoreManagedPostgresqlInstance(d, meta, restore)
@@ -299,11 +257,11 @@ func resourceManagedPostgresqlInstanceCreate(d *schema.ResourceData, meta interf
 	}
 
 	// chỉ nhận trạng thái active: nếu tạo lỗi thì status = error
-	if err := waitUntilManagedPostgresqlJobFinished(d, meta, d.Id(), d.Timeout(schema.TimeoutCreate)); err != nil {
+	if err := waitUntilManagedDatabaseJobFinished(managedPostgresqlEngine, d, meta, d.Id(), d.Timeout(schema.TimeoutCreate)); err != nil {
 		return fmt.Errorf("error creating PostgreSQL instance [%s]: %v", d.Id(), err)
 	}
 
-	defer lockManagedPostgresqlInstance(d.Id())()
+	defer lockManagedDatabaseInstance(d.Id())()
 	if restore != nil {
 		if tags := d.Get("tags").(*schema.Set).List(); len(tags) > 0 {
 			if err := setManagedPostgresqlTags(d, meta); err != nil {
@@ -355,6 +313,8 @@ func createManagedPostgresqlInstance(d *schema.ResourceData, meta interface{}) e
 			params[key] = d.Get(key)
 		}
 	}
+	params["deployment_model"] = params["mode"] // tên trường của api
+	delete(params, "mode")
 	for key := range managedPostgresqlServiceDefaultKeys {
 		if params[key].(int) == 0 {
 			delete(params, key)
@@ -371,7 +331,7 @@ func createManagedPostgresqlInstance(d *schema.ResourceData, meta interface{}) e
 func restoreManagedPostgresqlInstance(d *schema.ResourceData, meta interface{}, restore map[string]interface{}) error {
 	client := getClient(meta)
 	sourceId := restore["source_instance_id"].(string)
-	return withManagedPostgresqlInstance(d, meta, sourceId, d.Timeout(schema.TimeoutCreate), func() error {
+	return withManagedDatabaseInstance(managedPostgresqlEngine, d, meta, sourceId, d.Timeout(schema.TimeoutCreate), func() error {
 		source, _, err := getManagedPostgresqlInstance(client, sourceId)
 		if err != nil {
 			return fmt.Errorf("error retrieving source PostgreSQL instance [%s]: %v", sourceId, err)
@@ -413,7 +373,7 @@ func resourceManagedPostgresqlInstanceRead(d *schema.ResourceData, meta interfac
 		configs := map[string]interface{}{}
 		for name, value := range d.Get("configs").(map[string]interface{}) {
 			configs[name] = value
-			if field, ok := fields[name]; ok && !sameManagedPostgresqlConfigValue(field, string(field.Current), value.(string)) {
+			if field, ok := fields[name]; ok && !sameManagedDatabaseConfigValue(field, string(field.Current), value.(string)) {
 				configs[name] = string(field.Current)
 			}
 		}
@@ -424,7 +384,7 @@ func resourceManagedPostgresqlInstanceRead(d *schema.ResourceData, meta interfac
 
 func resourceManagedPostgresqlInstanceUpdate(d *schema.ResourceData, meta interface{}) error {
 	timeout := d.Timeout(schema.TimeoutUpdate)
-	err := withManagedPostgresqlInstance(d, meta, d.Id(), timeout, func() error {
+	err := withManagedDatabaseInstance(managedPostgresqlEngine, d, meta, d.Id(), timeout, func() error {
 		if d.HasChange("tags") {
 			if err := setManagedPostgresqlTags(d, meta); err != nil {
 				return err
@@ -451,7 +411,7 @@ func setManagedPostgresqlTags(d *schema.ResourceData, meta interface{}) error {
 
 // applyManagedPostgresqlInstanceChanges gọi các api cập nhật ứng với những trường đã thay đổi.
 // instance, fields là giá trị hiện tại của instance
-func applyManagedPostgresqlInstanceChanges(d *schema.ResourceData, meta interface{}, instance gocmcapiv2.ManagedPostgresqlInstance, fields managedPostgresqlFields, isChanged func(key string) bool, timeout time.Duration) error {
+func applyManagedPostgresqlInstanceChanges(d *schema.ResourceData, meta interface{}, instance gocmcapiv2.ManagedPostgresqlInstance, fields managedDatabaseFields, isChanged func(key string) bool, timeout time.Duration) error {
 	client := getClient(meta)
 	id := d.Id()
 	anyChanged := func(keys []string) bool {
@@ -464,7 +424,7 @@ func applyManagedPostgresqlInstanceChanges(d *schema.ResourceData, meta interfac
 	}
 	run := func(what string, err error) error {
 		if err == nil {
-			err = waitUntilManagedPostgresqlJobFinished(d, meta, id, timeout)
+			err = waitUntilManagedDatabaseJobFinished(managedPostgresqlEngine, d, meta, id, timeout)
 		}
 		if err != nil {
 			return fmt.Errorf("error when %s of PostgreSQL instance [%s]: %v", what, id, err)
@@ -516,7 +476,7 @@ func applyManagedPostgresqlInstanceChanges(d *schema.ResourceData, meta interfac
 	}
 	steps := append([]func() error{resizeFlavor}, parameterSteps...)
 	if isChanged("flavor_id") {
-		ram, err := getManagedPostgresqlFlavorRAM(client, d.Get("flavor_id").(string))
+		ram, err := getManagedDatabaseFlavorRAM(managedPostgresqlEngine, meta, d.Get("flavor_id").(string))
 		if err != nil {
 			return err
 		}
@@ -563,49 +523,8 @@ func applyManagedPostgresqlInstanceChanges(d *schema.ResourceData, meta interfac
 	return nil
 }
 
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func getManagedPostgresqlFlavorRAM(client *gocmcapiv2.Client, id string) (int, error) {
-	flavors, err := client.ManagedPostgresql.ListFlavors()
-	if err != nil {
-		return 0, fmt.Errorf("error getting PostgreSQL flavors: %v", err)
-	}
-	for _, flavor := range flavors {
-		if flavor.ID == id {
-			return int(flavor.RAM), nil
-		}
-	}
-	return 0, fmt.Errorf("invalid PostgreSQL flavor id [%s]", id)
-}
-
 func resourceManagedPostgresqlInstanceDelete(d *schema.ResourceData, meta interface{}) error {
-	defer lockManagedPostgresqlInstance(d.Id())()
-	client := getClient(meta)
-	if err := client.ManagedPostgresql.Delete(d.Id()); err != nil {
-		if errors.Is(err, gocmcapiv2.ErrNotFound) {
-			return nil
-		}
-		return fmt.Errorf("error deleting PostgreSQL instance [%s]: %v", d.Id(), err)
-	}
-	_, err := waitUntilResourceDeleted(d, meta, WaitConf{
-		Delay:      managedPostgresqlWaitDelay,
-		MinTimeout: managedPostgresqlWaitPoll,
-	}, func(id string) (any, error) {
-		instance, err := client.ManagedPostgresql.Get(id)
-		if err == nil && instance.TaskState == "" && strings.EqualFold(instance.Status, "error_deleting") {
-			err = fmt.Errorf("the instance can not be deleted, status = %s %s", instance.Status, instance.TaskError)
-		}
-		return instance, err
-	})
-	if err != nil {
-		return fmt.Errorf("error deleting PostgreSQL instance [%s]: %v", d.Id(), err)
-	}
-	return nil
+	return deleteManagedDatabaseInstance(managedPostgresqlEngine, d, meta)
 }
 
 func resourceManagedPostgresqlInstanceImport(d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {

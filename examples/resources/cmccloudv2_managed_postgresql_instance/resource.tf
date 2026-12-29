@@ -17,13 +17,13 @@ resource "cmccloudv2_managed_postgresql_config_template" "prod" {
 }
 
 resource "cmccloudv2_managed_postgresql_instance" "main" {
-  name             = "pg-main"
-  billing_mode     = "monthly"
-  version          = "17.12"
-  deployment_model = "master-slave"
-  flavor_id        = data.cmccloudv2_managed_postgresql_flavor.small.id
-  lb_subnet_id     = "f9de9530-1000-43f1-98ec-2c97dc49020f"
-  admin_password   = var.admin_password
+  name           = "pg-main"
+  billing_mode   = "monthly"
+  version        = "17.12"
+  mode           = "master-slave"
+  flavor_id      = data.cmccloudv2_managed_postgresql_flavor.small.id
+  lb_subnet_id   = "f9de9530-1000-43f1-98ec-2c97dc49020f"
+  admin_password = var.admin_password
 
   volume_size                = 20
   enable_storage_autoscaling = true
@@ -59,7 +59,7 @@ resource "cmccloudv2_managed_postgresql_instance" "restored" {
   name               = "pg-restored"
   billing_mode       = cmccloudv2_managed_postgresql_instance.main.billing_mode
   version            = cmccloudv2_managed_postgresql_instance.main.version
-  deployment_model   = cmccloudv2_managed_postgresql_instance.main.deployment_model
+  mode               = cmccloudv2_managed_postgresql_instance.main.mode
   flavor_id          = data.cmccloudv2_managed_postgresql_flavor.small.id
   lb_subnet_id       = cmccloudv2_managed_postgresql_instance.main.lb_subnet_id
   config_template_id = cmccloudv2_managed_postgresql_instance.main.config_template_id

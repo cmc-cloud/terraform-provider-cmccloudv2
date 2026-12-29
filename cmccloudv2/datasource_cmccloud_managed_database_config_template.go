@@ -6,10 +6,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/helper/schema"
 )
 
-func datasourceManagedPostgresqlConfigTemplate() *schema.Resource {
+func datasourceManagedDatabaseConfigTemplate(engine managedDatabaseEngine) *schema.Resource {
 	return &schema.Resource{
-		Description: "Gets a configuration template for `cmccloudv2_managed_postgresql_instance`",
-		Read:        datasourceManagedPostgresqlConfigTemplateRead,
+		Description: fmt.Sprintf("Gets a configuration template for `%s_instance`", engine.prefix),
+		Read:        engine.crud(datasourceManagedDatabaseConfigTemplateRead),
 		Schema: map[string]*schema.Schema{
 			"config_template_id": {
 				Type:         schema.TypeString,
@@ -44,14 +44,14 @@ func datasourceManagedPostgresqlConfigTemplate() *schema.Resource {
 	}
 }
 
-func datasourceManagedPostgresqlConfigTemplateRead(d *schema.ResourceData, meta interface{}) error {
-	client := getClient(meta)
+func datasourceManagedDatabaseConfigTemplateRead(engine managedDatabaseEngine, d *schema.ResourceData, meta interface{}) error {
+	service := engine.service(meta)
 	id := d.Get("config_template_id").(string)
 	if id == "" {
 		name := d.Get("name").(string)
-		templates, err := client.ManagedPostgresql.ListConfigTemplates(name)
+		templates, err := service.ListConfigTemplates(name)
 		if err != nil {
-			return fmt.Errorf("error when get PostgreSQL configuration templates: %v", err)
+			return fmt.Errorf("error when get %s configuration templates: %v", engine.label, err)
 		}
 		ids := []string{}
 		for _, template := range templates { // api lọc theo kiểu "chứa"
@@ -59,21 +59,21 @@ func datasourceManagedPostgresqlConfigTemplateRead(d *schema.ResourceData, meta 
 				ids = append(ids, template.ID)
 			}
 		}
-		if err := checkManagedPostgresqlSingleResult(len(ids)); err != nil {
+		if err := checkManagedDatabaseSingleResult(len(ids)); err != nil {
 			return err
 		}
 		id = ids[0]
 	}
 	// api danh sách không trả về config
-	template, err := client.ManagedPostgresql.GetConfigTemplate(id)
+	template, err := service.GetConfigTemplate(id)
 	if err != nil {
-		return fmt.Errorf("error retrieving PostgreSQL configuration template [%s]: %v", id, err)
+		return fmt.Errorf("error retrieving %s configuration template [%s]: %v", engine.label, id, err)
 	}
 	d.SetId(template.ID)
 	_ = d.Set("config_template_id", template.ID)
 	_ = d.Set("name", template.Name)
 	_ = d.Set("description", template.Description)
-	_ = d.Set("configs", flattenManagedPostgresqlConfigs(template.Config))
+	_ = d.Set("configs", flattenManagedDatabaseConfigs(template.Config))
 	_ = d.Set("created_at", template.CreatedAt)
 	return nil
 }

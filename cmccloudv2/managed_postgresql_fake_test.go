@@ -38,12 +38,13 @@ type fakePostgresqlAPI struct {
 	templates map[string]fakeObject
 	calls     []string
 	bodies    map[string]fakeObject // body cuối cùng của từng api
+	users     map[string]fakeObject        // MySQL: instance/name/host => user
 	failJob   string                // api có đường dẫn kết thúc bằng chuỗi này sẽ có job thất bại
 }
 
 // đặt 1 lần cho cả package vì các test chạy song song
 func init() {
-	managedPostgresqlWaitDelay, managedPostgresqlWaitPoll = time.Millisecond, 4*time.Millisecond
+	managedDatabaseWaitDelay, managedDatabaseWaitPoll = time.Millisecond, 4*time.Millisecond
 }
 
 // newFakePostgresqlAPI cũng cho test chạy song song với các test khác
@@ -52,7 +53,7 @@ func newFakePostgresqlAPI(t *testing.T) *fakePostgresqlAPI {
 	f := &fakePostgresqlAPI{
 		instances: map[string]fakeObject{}, configs: map[string]map[string]string{}, jobs: map[string]int{},
 		databases: map[string]map[string]string{}, roles: map[string]map[string]fakeObject{}, privs: map[string]string{},
-		backups: map[string][]fakeObject{}, templates: map[string]fakeObject{}, bodies: map[string]fakeObject{},
+		backups: map[string][]fakeObject{}, templates: map[string]fakeObject{}, bodies: map[string]fakeObject{}, users: map[string]fakeObject{},
 	}
 	f.server = httptest.NewServer(f)
 	t.Cleanup(f.server.Close)
@@ -168,6 +169,8 @@ func (f *fakePostgresqlAPI) handle(method string, p []string, body fakeObject, q
 		return 200, ok
 	case p[0] == "db2":
 		return f.handleConfig(method, p[3:], body, queryName)
+	case p[0] == "mysql":
+		return f.handleMysql(method, p[1:], body)
 	case p[1] == "flavor":
 		return 200, []fakeObject{
 			{"id": fakeSmallFlavor, "name": "pg.small", "vcpus": 2, "ram": 4},

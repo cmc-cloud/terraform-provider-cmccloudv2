@@ -9,14 +9,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/helper/schema"
 )
 
-const managedPostgresqlBackupKind = "backup"
+const managedDatabaseBackupKind = "backup"
 
-func resourceManagedPostgresqlBackup() *schema.Resource {
+func resourceManagedDatabaseBackup(engine managedDatabaseEngine) *schema.Resource {
 	return &schema.Resource{
-		Description: "Creates a manual backup of a `cmccloudv2_managed_postgresql_instance`",
-		Create:      resourceManagedPostgresqlBackupCreate,
-		Read:        resourceManagedPostgresqlBackupRead,
-		Delete:      resourceManagedPostgresqlBackupDelete,
+		Description: fmt.Sprintf("Creates a manual backup of a `%s_instance`", engine.prefix),
+		Create:      engine.crud(resourceManagedDatabaseBackupCreate),
+		Read:        engine.crud(resourceManagedDatabaseBackupRead),
+		Delete:      engine.crud(resourceManagedDatabaseBackupDelete),
 		Importer: &schema.ResourceImporter{
 			State: schema.ImportStatePassthrough,
 		},
@@ -25,65 +25,67 @@ func resourceManagedPostgresqlBackup() *schema.Resource {
 			Delete: schema.DefaultTimeout(20 * time.Minute),
 		},
 		SchemaVersion: 1,
-		Schema:        managedPostgresqlBackupSchema(),
+		Schema:        managedDatabaseBackupSchema(engine),
 	}
 }
 
-func resourceManagedPostgresqlBackupCreate(d *schema.ResourceData, meta interface{}) error {
+func resourceManagedDatabaseBackupCreate(engine managedDatabaseEngine, d *schema.ResourceData, meta interface{}) error {
 	instanceId := d.Get("instance_id").(string)
 	name := d.Get("name").(string)
 	timeout := d.Timeout(schema.TimeoutCreate)
-	err := withManagedPostgresqlInstance(d, meta, instanceId, timeout, func() error {
-		if _, err := getClient(meta).ManagedPostgresql.CreateBackup(instanceId, name); err != nil {
+	err := withManagedDatabaseInstance(engine, d, meta, instanceId, timeout, func() error {
+		if _, err := engine.service(meta).CreateBackup(instanceId, name); err != nil {
 			return err
 		}
-		d.SetId(buildManagedPostgresqlChildID(instanceId, managedPostgresqlBackupKind, name))
-		return waitUntilManagedPostgresqlJobFinished(d, meta, instanceId, timeout)
+		d.SetId(buildManagedDatabaseChildID(instanceId, managedDatabaseBackupKind, name))
+		return waitUntilManagedDatabaseJobFinished(engine, d, meta, instanceId, timeout)
 	})
 	if err != nil {
-		return fmt.Errorf("error creating PostgreSQL backup [%s]: %v", name, err)
+		return fmt.Errorf("error creating %s backup [%s]: %v", engine.label, name, err)
 	}
-	return resourceManagedPostgresqlBackupRead(d, meta)
+	return resourceManagedDatabaseBackupRead(engine, d, meta)
 }
 
-func resourceManagedPostgresqlBackupRead(d *schema.ResourceData, meta interface{}) error {
-	instanceId, name, err := parseManagedPostgresqlChildID(d.Id(), managedPostgresqlBackupKind)
+func resourceManagedDatabaseBackupRead(engine managedDatabaseEngine, d *schema.ResourceData, meta interface{}) error {
+	instanceId, name, err := parseManagedDatabaseChildID(d.Id(), managedDatabaseBackupKind)
 	if err != nil {
 		return err
 	}
-	backup, err := getClient(meta).ManagedPostgresql.GetBackup(instanceId, name)
+	backup, err := engine.service(meta).GetBackup(instanceId, name)
 	if errors.Is(err, gocmcapiv2.ErrNotFound) {
 		d.SetId("")
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("error retrieving PostgreSQL backup [%s]: %v", d.Id(), err)
+		return fmt.Errorf("error retrieving %s backup [%s]: %v", engine.label, d.Id(), err)
 	}
 	_ = d.Set("instance_id", instanceId)
 	_ = d.Set("name", backup.Name)
 	_ = d.Set("status", backup.Status)
-	_ = d.Set("start_time", backup.StartTime)
-	_ = d.Set("end_time", backup.EndTime)
+	values := map[string]string{"start_time": backup.StartTime, "end_time": backup.EndTime, "created_at": backup.Created}
+	for name := range engine.backupFields {
+		_ = d.Set(name, values[name])
+	}
 	return nil
 }
 
-func resourceManagedPostgresqlBackupDelete(d *schema.ResourceData, meta interface{}) error {
-	instanceId, name, err := parseManagedPostgresqlChildID(d.Id(), managedPostgresqlBackupKind)
+func resourceManagedDatabaseBackupDelete(engine managedDatabaseEngine, d *schema.ResourceData, meta interface{}) error {
+	instanceId, name, err := parseManagedDatabaseChildID(d.Id(), managedDatabaseBackupKind)
 	if err != nil {
 		return err
 	}
-	client := getClient(meta)
-	defer lockManagedPostgresqlInstance(instanceId)()
-	if err = client.ManagedPostgresql.DeleteBackup(instanceId, name); err == nil {
+	service := engine.service(meta)
+	defer lockManagedDatabaseInstance(instanceId)()
+	if err = service.DeleteBackup(instanceId, name); err == nil {
 		_, err = waitUntilResourceDeleted(d, meta, WaitConf{
-			Delay:      managedPostgresqlWaitDelay,
-			MinTimeout: managedPostgresqlWaitPoll,
+			Delay:      managedDatabaseWaitDelay,
+			MinTimeout: managedDatabaseWaitPoll,
 		}, func(id string) (any, error) {
-			return client.ManagedPostgresql.GetBackup(instanceId, name)
+			return service.GetBackup(instanceId, name)
 		})
 	}
 	if err != nil && !errors.Is(err, gocmcapiv2.ErrNotFound) {
-		return fmt.Errorf("error deleting PostgreSQL backup [%s]: %v", d.Id(), err)
+		return fmt.Errorf("error deleting %s backup [%s]: %v", engine.label, d.Id(), err)
 	}
 	return nil
 }

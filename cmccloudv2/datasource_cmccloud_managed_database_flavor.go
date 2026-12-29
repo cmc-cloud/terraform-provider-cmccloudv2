@@ -8,10 +8,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/helper/schema"
 )
 
-func datasourceManagedPostgresqlFlavor() *schema.Resource {
+func datasourceManagedDatabaseFlavor(engine managedDatabaseEngine) *schema.Resource {
 	return &schema.Resource{
-		Description: "Gets a flavor for `cmccloudv2_managed_postgresql_instance`",
-		Read:        datasourceManagedPostgresqlFlavorRead,
+		Description: fmt.Sprintf("Gets a flavor for `%s_instance`", engine.prefix),
+		Read:        engine.crud(datasourceManagedDatabaseFlavorRead),
 		Schema: map[string]*schema.Schema{
 			"flavor_id": {
 				Type:        schema.TypeString,
@@ -40,12 +40,12 @@ func datasourceManagedPostgresqlFlavor() *schema.Resource {
 	}
 }
 
-func datasourceManagedPostgresqlFlavorRead(d *schema.ResourceData, meta interface{}) error {
-	flavors, err := getClient(meta).ManagedPostgresql.ListFlavors()
+func datasourceManagedDatabaseFlavorRead(engine managedDatabaseEngine, d *schema.ResourceData, meta interface{}) error {
+	flavors, err := engine.service(meta).ListFlavors()
 	if err != nil {
-		return fmt.Errorf("error when get PostgreSQL flavors: %v", err)
+		return fmt.Errorf("error when get %s flavors: %v", engine.label, err)
 	}
-	var matched []gocmcapiv2.ManagedPostgresqlFlavor
+	var matched []gocmcapiv2.ManagedDatabaseFlavor
 	for _, flavor := range flavors {
 		if v := d.Get("flavor_id").(string); v != "" && v != flavor.ID {
 			continue
@@ -61,7 +61,7 @@ func datasourceManagedPostgresqlFlavorRead(d *schema.ResourceData, meta interfac
 		}
 		matched = append(matched, flavor)
 	}
-	if err := checkManagedPostgresqlSingleResult(len(matched)); err != nil {
+	if err := checkManagedDatabaseSingleResult(len(matched)); err != nil {
 		return err
 	}
 	d.SetId(matched[0].ID)
@@ -72,7 +72,7 @@ func datasourceManagedPostgresqlFlavorRead(d *schema.ResourceData, meta interfac
 	return nil
 }
 
-func checkManagedPostgresqlSingleResult(count int) error {
+func checkManagedDatabaseSingleResult(count int) error {
 	if count < 1 {
 		return fmt.Errorf("your query returned no results. Please change your search criteria and try again")
 	}

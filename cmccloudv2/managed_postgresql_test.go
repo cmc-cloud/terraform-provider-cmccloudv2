@@ -337,17 +337,17 @@ func TestPostgresqlValueParsers(t *testing.T) {
 
 func TestSameManagedPostgresqlConfigValue(t *testing.T) {
 	for _, c := range []struct {
-		field gocmcapiv2.ManagedPostgresqlConfigField
+		field gocmcapiv2.ManagedDatabaseConfigField
 		a, b  string
 		same  bool
 	}{
-		{gocmcapiv2.ManagedPostgresqlConfigField{Type: "number"}, "1.0", "1", true},
-		{gocmcapiv2.ManagedPostgresqlConfigField{Type: "int"}, "18446744073709551615", "18446744073709551614", false},
-		{gocmcapiv2.ManagedPostgresqlConfigField{Type: "enum"}, "ON", "on", true},
-		{gocmcapiv2.ManagedPostgresqlConfigField{Type: "string", Format: "csv"}, "a, b", "B,a", true},
-		{gocmcapiv2.ManagedPostgresqlConfigField{Type: "string"}, "a,b", "b,a", false},
+		{gocmcapiv2.ManagedDatabaseConfigField{Type: "number"}, "1.0", "1", true},
+		{gocmcapiv2.ManagedDatabaseConfigField{Type: "int"}, "18446744073709551615", "18446744073709551614", false},
+		{gocmcapiv2.ManagedDatabaseConfigField{Type: "enum"}, "ON", "on", true},
+		{gocmcapiv2.ManagedDatabaseConfigField{Type: "string", Format: "csv"}, "a, b", "B,a", true},
+		{gocmcapiv2.ManagedDatabaseConfigField{Type: "string"}, "a,b", "b,a", false},
 	} {
-		if got := sameManagedPostgresqlConfigValue(c.field, c.a, c.b); got != c.same {
+		if got := sameManagedDatabaseConfigValue(c.field, c.a, c.b); got != c.same {
 			t.Errorf("same(%q, %q) = %v", c.a, c.b, got)
 		}
 	}

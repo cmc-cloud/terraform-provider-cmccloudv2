@@ -120,8 +120,14 @@ func Provider() terraform.ResourceProvider {
 			"cmccloudv2_managed_postgresql_database":        resourceManagedPostgresqlDatabase(),
 			"cmccloudv2_managed_postgresql_role":            resourceManagedPostgresqlRole(),
 			"cmccloudv2_managed_postgresql_role_privilege":  resourceManagedPostgresqlRolePrivilege(),
-			"cmccloudv2_managed_postgresql_backup":          resourceManagedPostgresqlBackup(),
-			"cmccloudv2_managed_postgresql_config_template": resourceManagedPostgresqlConfigTemplate(),
+			"cmccloudv2_managed_postgresql_backup":          resourceManagedDatabaseBackup(managedPostgresqlEngine),
+			"cmccloudv2_managed_postgresql_config_template": resourceManagedDatabaseConfigTemplate(managedPostgresqlEngine),
+
+			"cmccloudv2_managed_mysql_instance":        resourceManagedMysqlInstance(),
+			"cmccloudv2_managed_mysql_database":        resourceManagedMysqlDatabase(),
+			"cmccloudv2_managed_mysql_user":            resourceManagedMysqlUser(),
+			"cmccloudv2_managed_mysql_backup":          resourceManagedDatabaseBackup(managedMysqlEngine),
+			"cmccloudv2_managed_mysql_config_template": resourceManagedDatabaseConfigTemplate(managedMysqlEngine),
 
 			"cmccloudv2_storage_gateway":   resourceStorageGateway(),
 			"cmccloudv2_keyvault":          resourceKeyVault(),
@@ -215,8 +221,10 @@ func Provider() terraform.ResourceProvider {
 			"cmccloudv2_container_registry_repo":     datasourceContainerRegistryRepository(),
 			"cmccloudv2_port":                        datasourcePort(),
 
-			"cmccloudv2_managed_postgresql_flavor":          datasourceManagedPostgresqlFlavor(),
-			"cmccloudv2_managed_postgresql_config_template": datasourceManagedPostgresqlConfigTemplate(),
+			"cmccloudv2_managed_postgresql_flavor":          datasourceManagedDatabaseFlavor(managedPostgresqlEngine),
+			"cmccloudv2_managed_postgresql_config_template": datasourceManagedDatabaseConfigTemplate(managedPostgresqlEngine),
+			"cmccloudv2_managed_mysql_flavor":               datasourceManagedDatabaseFlavor(managedMysqlEngine),
+			"cmccloudv2_managed_mysql_config_template":      datasourceManagedDatabaseConfigTemplate(managedMysqlEngine),
 		},
 	}
 	p.ConfigureFunc = func(d *schema.ResourceData) (interface{}, error) {

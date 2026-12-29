@@ -1,17 +1,19 @@
 package cmccloudv2
 
 import (
+	"fmt"
+
 	"github.com/hashicorp/terraform-plugin-sdk/helper/schema"
 )
 
-func managedPostgresqlBackupSchema() map[string]*schema.Schema {
-	return map[string]*schema.Schema{
+func managedDatabaseBackupSchema(engine managedDatabaseEngine) map[string]*schema.Schema {
+	fields := map[string]*schema.Schema{
 		"instance_id": {
 			Type:         schema.TypeString,
 			Required:     true,
 			ForceNew:     true,
 			ValidateFunc: validateUUID,
-			Description:  "ID of the PostgreSQL instance. Changing this creates a new backup",
+			Description:  fmt.Sprintf("ID of the %s instance. Changing this creates a new backup", engine.label),
 		},
 		"name": {
 			Type:         schema.TypeString,
@@ -25,15 +27,13 @@ func managedPostgresqlBackupSchema() map[string]*schema.Schema {
 			Computed:    true,
 			Description: "Status of the backup",
 		},
-		"start_time": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Time when the backup started",
-		},
-		"end_time": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Time when the backup finished",
-		},
 	}
+	for name, description := range engine.backupFields {
+		fields[name] = &schema.Schema{
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: description,
+		}
+	}
+	return fields
 }

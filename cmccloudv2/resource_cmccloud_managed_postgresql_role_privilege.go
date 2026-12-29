@@ -32,7 +32,7 @@ func resourceManagedPostgresqlRolePrivilege() *schema.Resource {
 
 func setManagedPostgresqlRolePrivilege(d *schema.ResourceData, meta interface{}, privilege string, timeout time.Duration) error {
 	instanceId := d.Get("instance_id").(string)
-	return withManagedPostgresqlInstance(d, meta, instanceId, timeout, func() error {
+	return withManagedDatabaseInstance(managedPostgresqlEngine, d, meta, instanceId, timeout, func() error {
 		return getClient(meta).ManagedPostgresql.SetPrivilege(instanceId, d.Get("role").(string), d.Get("database").(string), privilege)
 	})
 }

@@ -8,22 +8,22 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/helper/schema"
 )
 
-func resourceManagedPostgresqlConfigTemplate() *schema.Resource {
+func resourceManagedDatabaseConfigTemplate(engine managedDatabaseEngine) *schema.Resource {
 	return &schema.Resource{
-		Description: "Manages a configuration template, whose settings are copied to a `cmccloudv2_managed_postgresql_instance` when it is created. Updating the template does not change existing instances",
-		Create:      resourceManagedPostgresqlConfigTemplateCreate,
-		Read:        resourceManagedPostgresqlConfigTemplateRead,
-		Update:      resourceManagedPostgresqlConfigTemplateUpdate,
-		Delete:      resourceManagedPostgresqlConfigTemplateDelete,
+		Description: fmt.Sprintf("Manages a configuration template, whose settings are copied to a `%s_instance` when it is created. Updating the template does not change existing instances", engine.prefix),
+		Create:      engine.crud(resourceManagedDatabaseConfigTemplateCreate),
+		Read:        engine.crud(resourceManagedDatabaseConfigTemplateRead),
+		Update:      engine.crud(resourceManagedDatabaseConfigTemplateUpdate),
+		Delete:      engine.crud(resourceManagedDatabaseConfigTemplateDelete),
 		Importer: &schema.ResourceImporter{
 			State: schema.ImportStatePassthrough,
 		},
 		SchemaVersion: 1,
-		Schema:        managedPostgresqlConfigTemplateSchema(),
+		Schema:        managedDatabaseConfigTemplateSchema(),
 	}
 }
 
-func getManagedPostgresqlConfigTemplateParams(d *schema.ResourceData) map[string]interface{} {
+func getManagedDatabaseConfigTemplateParams(d *schema.ResourceData) map[string]interface{} {
 	return map[string]interface{}{
 		"name":        d.Get("name").(string),
 		"description": d.Get("description").(string),
@@ -31,32 +31,32 @@ func getManagedPostgresqlConfigTemplateParams(d *schema.ResourceData) map[string
 	}
 }
 
-func resourceManagedPostgresqlConfigTemplateCreate(d *schema.ResourceData, meta interface{}) error {
-	template, err := getClient(meta).ManagedPostgresql.CreateConfigTemplate(getManagedPostgresqlConfigTemplateParams(d))
+func resourceManagedDatabaseConfigTemplateCreate(engine managedDatabaseEngine, d *schema.ResourceData, meta interface{}) error {
+	template, err := engine.service(meta).CreateConfigTemplate(getManagedDatabaseConfigTemplateParams(d))
 	if err != nil {
-		return fmt.Errorf("error creating PostgreSQL configuration template: %v", err)
+		return fmt.Errorf("error creating %s configuration template: %v", engine.label, err)
 	}
 	d.SetId(template.ID)
-	return resourceManagedPostgresqlConfigTemplateRead(d, meta)
+	return resourceManagedDatabaseConfigTemplateRead(engine, d, meta)
 }
 
-func resourceManagedPostgresqlConfigTemplateRead(d *schema.ResourceData, meta interface{}) error {
-	template, err := getClient(meta).ManagedPostgresql.GetConfigTemplate(d.Id())
+func resourceManagedDatabaseConfigTemplateRead(engine managedDatabaseEngine, d *schema.ResourceData, meta interface{}) error {
+	template, err := engine.service(meta).GetConfigTemplate(d.Id())
 	if errors.Is(err, gocmcapiv2.ErrNotFound) {
 		d.SetId("")
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("error retrieving PostgreSQL configuration template [%s]: %v", d.Id(), err)
+		return fmt.Errorf("error retrieving %s configuration template [%s]: %v", engine.label, d.Id(), err)
 	}
 	_ = d.Set("name", template.Name)
 	_ = d.Set("description", template.Description)
-	_ = d.Set("configs", flattenManagedPostgresqlConfigs(template.Config))
+	_ = d.Set("configs", flattenManagedDatabaseConfigs(template.Config))
 	_ = d.Set("created_at", template.CreatedAt)
 	return nil
 }
 
-func flattenManagedPostgresqlConfigs(config map[string]gocmcapiv2.FlexString) map[string]interface{} {
+func flattenManagedDatabaseConfigs(config map[string]gocmcapiv2.FlexString) map[string]interface{} {
 	configs := map[string]interface{}{}
 	for name, value := range config {
 		configs[name] = string(value)
@@ -64,18 +64,18 @@ func flattenManagedPostgresqlConfigs(config map[string]gocmcapiv2.FlexString) ma
 	return configs
 }
 
-func resourceManagedPostgresqlConfigTemplateUpdate(d *schema.ResourceData, meta interface{}) error {
+func resourceManagedDatabaseConfigTemplateUpdate(engine managedDatabaseEngine, d *schema.ResourceData, meta interface{}) error {
 	// api thay thế toàn bộ config cũ bằng config mới
-	if err := getClient(meta).ManagedPostgresql.UpdateConfigTemplate(d.Id(), getManagedPostgresqlConfigTemplateParams(d)); err != nil {
-		return fmt.Errorf("error updating PostgreSQL configuration template [%s]: %v", d.Id(), err)
+	if err := engine.service(meta).UpdateConfigTemplate(d.Id(), getManagedDatabaseConfigTemplateParams(d)); err != nil {
+		return fmt.Errorf("error updating %s configuration template [%s]: %v", engine.label, d.Id(), err)
 	}
-	return resourceManagedPostgresqlConfigTemplateRead(d, meta)
+	return resourceManagedDatabaseConfigTemplateRead(engine, d, meta)
 }
 
-func resourceManagedPostgresqlConfigTemplateDelete(d *schema.ResourceData, meta interface{}) error {
-	err := getClient(meta).ManagedPostgresql.DeleteConfigTemplate(d.Id())
+func resourceManagedDatabaseConfigTemplateDelete(engine managedDatabaseEngine, d *schema.ResourceData, meta interface{}) error {
+	err := engine.service(meta).DeleteConfigTemplate(d.Id())
 	if err != nil && !errors.Is(err, gocmcapiv2.ErrNotFound) {
-		return fmt.Errorf("error deleting PostgreSQL configuration template [%s]: %v", d.Id(), err)
+		return fmt.Errorf("error deleting %s configuration template [%s]: %v", engine.label, d.Id(), err)
 	}
 	return nil
 }
