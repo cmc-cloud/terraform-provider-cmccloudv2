@@ -1,9 +1,11 @@
 package cmccloudv2
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/cmc-cloud/terraform-provider-cmccloudv2/gocmcapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/helper/schema"
 )
 
@@ -51,6 +53,10 @@ func resourceIamUserCreate(d *schema.ResourceData, meta interface{}) error {
 
 func resourceIamUserRead(d *schema.ResourceData, meta interface{}) error {
 	iamuser, err := getClient(meta).IamUser.Get(d.Id())
+	if errors.Is(err, gocmcapiv2.ErrNotFound) && !d.IsNewResource() {
+		d.SetId("")
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("error retrieving iam user %s: %v", d.Id(), err)
 	}
@@ -130,7 +136,11 @@ func resourceIamUserDelete(d *schema.ResourceData, meta interface{}) error {
 }
 
 func resourceIamUserImport(d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
+	username := d.Id()
 	err := resourceIamUserRead(d, meta)
+	if err == nil && d.Id() == "" {
+		err = fmt.Errorf("iam user %s not found", username)
+	}
 	return []*schema.ResourceData{d}, err
 }
 
