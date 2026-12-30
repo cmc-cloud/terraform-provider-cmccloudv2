@@ -38,7 +38,7 @@ type fakePostgresqlAPI struct {
 	templates map[string]fakeObject
 	calls     []string
 	bodies    map[string]fakeObject // body cuối cùng của từng api
-	users     map[string]fakeObject        // MySQL: instance/name/host => user
+	users     map[string]fakeObject // MySQL: instance/name/host => user
 	failJob   string                // api có đường dẫn kết thúc bằng chuỗi này sẽ có job thất bại
 }
 
