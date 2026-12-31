@@ -53,6 +53,22 @@ var managedPostgresqlSettingKeys = []string{
 // các trường không khai báo thì hệ thống tự chọn giá trị
 var managedPostgresqlServiceDefaultKeys = map[string]bool{"work_mem": true, "maintenance_work_mem": true, "max_connections": true}
 
+// giá trị gửi lên khi tạo instance nếu không khai báo, config template (nếu có) được ưu tiên hơn.
+// Không đặt Default trong schema vì khi đó không phân biệt được trường có khai báo hay không
+var managedPostgresqlSettingDefaults = map[string]int{
+	"statement_timeout": 60000, "lock_timeout": 0, "idle_in_transaction_session_timeout": 0, "log_min_duration_statement": 20000,
+}
+
+// getManagedPostgresqlSetting trả về false nếu trường không được khai báo khi tạo.
+// 0 là giá trị hợp lệ của các timeout nên không dùng được GetOk
+func getManagedPostgresqlSetting(d *schema.ResourceData, key string) (int, bool) {
+	value, ok := d.GetOkExists(key) //nolint:staticcheck // SDK v1 không có cách khác để phân biệt 0 với không khai báo
+	if !ok || (managedPostgresqlServiceDefaultKeys[key] && value.(int) == 0) {
+		return 0, false
+	}
+	return value.(int), true
+}
+
 // getManagedPostgresqlInstanceValues chuyển dữ liệu của api sang các trường trong schema
 func getManagedPostgresqlInstanceValues(c gocmcapiv2.ManagedPostgresqlInstance) map[string]interface{} {
 	mtls := c.Mtls
@@ -278,16 +294,18 @@ func resourceManagedPostgresqlInstanceCreate(d *schema.ResourceData, meta interf
 			return fmt.Errorf("error retrieving PostgreSQL instance [%s]: %v", d.Id(), err)
 		}
 		values := getManagedPostgresqlInstanceValues(instance)
-		keys := managedPostgresqlSettingKeys
-		if restore != nil {
-			keys = append(append(append([]string{"flavor_id", "volume_size", "wal_storage_size"}, managedPostgresqlAutoscalingKeys...), managedPostgresqlBackupKeys...), keys...)
-		}
 		changed := map[string]bool{"configs": hasConfigs, "max_connections": d.Get("max_connections").(int) > 0 && d.Get("max_connections") != values["max_connections"]}
-		for _, key := range keys {
-			if managedPostgresqlServiceDefaultKeys[key] && d.Get(key).(int) == 0 {
-				continue
+		// chỉ ghi đè các trường có khai báo trong .tf
+		for _, key := range managedPostgresqlSettingKeys {
+			value, ok := getManagedPostgresqlSetting(d, key)
+			changed[key] = ok && value != values[key]
+		}
+		if restore != nil {
+			for _, keys := range [][]string{{"flavor_id", "volume_size", "wal_storage_size"}, managedPostgresqlAutoscalingKeys, managedPostgresqlBackupKeys} {
+				for _, key := range keys {
+					changed[key] = d.Get(key) != values[key]
+				}
 			}
-			changed[key] = d.Get(key) != values[key]
 		}
 		if err := applyManagedPostgresqlInstanceChanges(d, meta, instance, fields, func(key string) bool { return changed[key] }, d.Timeout(schema.TimeoutCreate)); err != nil {
 			return err
@@ -318,6 +336,11 @@ func createManagedPostgresqlInstance(d *schema.ResourceData, meta interface{}) e
 	for key := range managedPostgresqlServiceDefaultKeys {
 		if params[key].(int) == 0 {
 			delete(params, key)
+		}
+	}
+	for key, value := range managedPostgresqlSettingDefaults {
+		if _, ok := getManagedPostgresqlSetting(d, key); !ok {
+			params[key] = value
 		}
 	}
 	instance, err := getClient(meta).ManagedPostgresql.Create(params)
@@ -442,16 +465,14 @@ func applyManagedPostgresqlInstanceChanges(d *schema.ResourceData, meta interfac
 		if !anyChanged(managedPostgresqlSettingKeys) {
 			return nil
 		}
-		// api ghi đè tất cả các trường => luôn gửi đủ
+		// api ghi đè tất cả các trường => luôn gửi đủ, trường không khai báo thì gửi giá trị hiện tại
+		current := getManagedPostgresqlInstanceValues(instance)
 		params := map[string]interface{}{}
 		for _, key := range managedPostgresqlSettingKeys {
-			params[key] = d.Get(key)
-		}
-		if params["work_mem"].(int) == 0 {
-			params["work_mem"] = int(instance.WorkMem)
-		}
-		if params["maintenance_work_mem"].(int) == 0 {
-			params["maintenance_work_mem"] = int(instance.MaintenanceWorkMem)
+			params[key] = current[key]
+			if value, ok := getManagedPostgresqlSetting(d, key); ok {
+				params[key] = value
+			}
 		}
 		return run("updating settings", client.ManagedPostgresql.UpdateSettings(id, params))
 	}

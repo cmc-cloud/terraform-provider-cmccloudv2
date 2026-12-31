@@ -117,9 +117,9 @@ resource "cmccloudv2_managed_postgresql_instance" "restored" {
 - `enable_storage_autoscaling` (Boolean) Whether to increase the data volume automatically. Default is `true`
 - `enable_timescale` (Boolean) Whether to enable TimescaleDB. Default is `false`. Changing this creates a new instance
 - `enable_wal_storage_autoscaling` (Boolean) Whether to increase the WAL volume automatically. Default is `true`
-- `idle_in_transaction_session_timeout` (Number) Maximum idle time inside a transaction in milliseconds: `0` (unlimited) or a multiple of 1000 from 10000 to 3600000. Default is `0`
-- `lock_timeout` (Number) Maximum time to wait for a lock in milliseconds: `0` (unlimited) or a multiple of 1000 from 1000 to 30000. Default is `0`
-- `log_min_duration_statement` (Number) Statements that run at least this number of milliseconds are logged, `-1` to disable. Default is `20000`
+- `idle_in_transaction_session_timeout` (Number) Maximum idle time inside a transaction in milliseconds: `0` (unlimited) or a multiple of 1000 from 10000 to 3600000. If not set, the value of the configuration template is used, or `0` when the template does not have it
+- `lock_timeout` (Number) Maximum time to wait for a lock in milliseconds: `0` (unlimited) or a multiple of 1000 from 1000 to 30000. If not set, the value of the configuration template is used, or `0` when the template does not have it
+- `log_min_duration_statement` (Number) Statements that run at least this number of milliseconds are logged, `-1` to disable. If not set, the value of the configuration template is used, or `20000` when the template does not have it
 - `maintenance_work_mem` (Number) Memory for maintenance operations in MB, from 64 to 2048 and not more than 5% of RAM. If not set, the service chooses a value
 - `max_connections` (Number) Maximum number of connections, from 100 to 5000. If not set, the service chooses a value. Changing this may restart the instance, see `allow_config_restart`
 - `mode` (String) Deployment model: `standalone`, `master-slave` or `cluster`. Default is `standalone`. Changing this creates a new instance
@@ -128,7 +128,7 @@ resource "cmccloudv2_managed_postgresql_instance" "restored" {
 - `readwrite_domain` (String) Domain name of the read-write endpoint. Default is `<name>-rw.internal`. Changing this creates a new instance
 - `restore` (Block List, Max: 1) Create the instance from a backup, or from a point in time, of another instance. Arguments that can not be updated must have the same values as the source instance. Only used when the instance is created, it can be removed later (see [below for nested schema](#nestedblock--restore))
 - `retention_max_age` (Number) Number of days to keep backups, from 7 to 60. Default is `14`
-- `statement_timeout` (Number) Maximum duration of a statement in milliseconds: `0` (unlimited) or a multiple of 1000 from 1000 to 300000. Default is `60000`
+- `statement_timeout` (Number) Maximum duration of a statement in milliseconds: `0` (unlimited) or a multiple of 1000 from 1000 to 300000. If not set, the value of the configuration template is used, or `60000` when the template does not have it
 - `storage_autoscaling_increment` (Number) Number of GB added to the data volume each time, from 10 to 1000, a multiple of 10. Default is `10`
 - `storage_autoscaling_max` (Number) Maximum size of the data volume in GB, must not be less than `volume_size`. Default is `2000`
 - `storage_autoscaling_threshold` (Number) Used percentage of the data volume that triggers autoscaling, from 70 to 90. Default is `70`

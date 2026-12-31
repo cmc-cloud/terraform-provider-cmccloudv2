@@ -115,7 +115,13 @@ var fakeFields = []fakeObject{
 	{"name": "client_min_messages", "type": "enum", "apply_mode": "reload", "description": "error code"},
 	{"name": "shared_buffers", "type": "int", "apply_mode": "rolling_restart"},
 	{"name": "wal_segment_size", "type": "int", "bootstrap": true},
+	{"name": "statement_timeout", "type": "int", "unit": "ms", "apply_mode": "reload"},
+	{"name": "lock_timeout", "type": "int", "unit": "ms", "apply_mode": "reload"},
+	{"name": "idle_in_transaction_session_timeout", "type": "int", "unit": "ms", "apply_mode": "reload"},
+	{"name": "log_min_duration_statement", "type": "int", "unit": "ms", "apply_mode": "reload"},
 }
+
+var fakeMsSettings = []string{"statement_timeout", "lock_timeout", "idle_in_transaction_session_timeout", "log_min_duration_statement"}
 
 func (f *fakePostgresqlAPI) flavorRAM(id interface{}) int {
 	if id == fakeLargeFlavor {
@@ -135,6 +141,9 @@ func (f *fakePostgresqlAPI) newInstance(values fakeObject) string {
 		"max_connections": fmt.Sprint(values["max_connections"]), "random_page_cost": "4", "client_min_messages": "notice",
 		"work_mem": fmt.Sprint(int(values["work_mem"].(float64)) * 1024), "maintenance_work_mem": fmt.Sprintf("%vMB", values["maintenance_work_mem"]),
 		"shared_buffers": "1000", "wal_segment_size": "16",
+	}
+	for _, name := range fakeMsSettings {
+		f.configs[id][name] = fmt.Sprint(values[name])
 	}
 	f.databases[id] = map[string]string{}
 	f.roles[id] = map[string]fakeObject{"admin": {"name": "admin", "canlogin": true, "connection_limit": -1}}
@@ -245,6 +254,9 @@ func (f *fakePostgresqlAPI) handle(method string, p []string, body fakeObject, q
 		if p[3] == "update_settings" {
 			f.configs[id]["work_mem"] = fmt.Sprint(int(body["work_mem"].(float64)) * 1024)
 			f.configs[id]["maintenance_work_mem"] = fmt.Sprintf("%vMB", body["maintenance_work_mem"])
+			for _, name := range fakeMsSettings {
+				f.configs[id][name] = fmt.Sprint(body[name])
+			}
 		}
 		startJob()
 	case "database":

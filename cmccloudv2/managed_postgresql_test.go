@@ -200,6 +200,67 @@ data "cmccloudv2_managed_postgresql_config_template" "t" {
 	)
 }
 
+func settingAttrs(name, statement, lock, idle, logMin string) resource.TestCheckFunc {
+	return resource.ComposeTestCheckFunc(
+		resource.TestCheckResourceAttr(name, "statement_timeout", statement), resource.TestCheckResourceAttr(name, "lock_timeout", lock),
+		resource.TestCheckResourceAttr(name, "idle_in_transaction_session_timeout", idle), resource.TestCheckResourceAttr(name, "log_min_duration_statement", logMin),
+	)
+}
+
+const pgSettingTemplate = `
+resource "cmccloudv2_managed_postgresql_config_template" "t" {
+  name    = "tpl"
+  configs = { statement_timeout = "30000", lock_timeout = "5000", log_min_duration_statement = "1000", work_mem = "8192" }
+}
+`
+
+const pgSettingExtra = "volume_size = 20\nconfig_template_id = cmccloudv2_managed_postgresql_config_template.t.id\n"
+
+// trường không khai báo thì giữ giá trị của template
+func TestManagedPostgresqlInstanceTemplateSettings(t *testing.T) {
+	f := newFakePostgresqlAPI(t)
+	f.test(t,
+		resource.TestStep{
+			Config: pgSettingTemplate + pgMain(pgSettingExtra),
+			Check: resource.ComposeTestCheckFunc(settingAttrs(pgInstance, "30000", "5000", "0", "1000"), attr("work_mem", "8"),
+				f.expectCalls("/update_settings", 0)),
+		},
+		// đổi 1 trường không làm mất giá trị của các trường khác
+		resource.TestStep{
+			Config: pgSettingTemplate + pgMain(pgSettingExtra+"statement_timeout = 0"),
+			Check:  resource.ComposeTestCheckFunc(settingAttrs(pgInstance, "0", "5000", "0", "1000"), attr("work_mem", "8")),
+		},
+	)
+}
+
+// trường có khai báo (kể cả giá trị 0 hoặc bằng giá trị mặc định) thì ghi đè template
+func TestManagedPostgresqlInstanceTemplateOverride(t *testing.T) {
+	f := newFakePostgresqlAPI(t)
+	f.test(t, resource.TestStep{
+		Config: pgSettingTemplate + pgMain(pgSettingExtra+"statement_timeout = 60000\nlock_timeout = 0"),
+		Check: resource.ComposeTestCheckFunc(settingAttrs(pgInstance, "60000", "0", "0", "1000"), attr("work_mem", "8"),
+			f.expectCalls("/update_settings", 1)),
+	})
+}
+
+// không dùng template: giá trị mặc định của provider, instance restore giữ giá trị của instance nguồn
+func TestManagedPostgresqlInstanceDefaultSettings(t *testing.T) {
+	f := newFakePostgresqlAPI(t)
+	source := pgMain("volume_size = 20\nlock_timeout = 3000")
+	f.test(t,
+		resource.TestStep{Config: pgMain("volume_size = 20"), Check: settingAttrs(pgInstance, "60000", "0", "0", "20000")},
+		resource.TestStep{
+			Config: source + pgInstanceConfig("copy", "pg-copy", fakeSmallFlavor, `volume_size = 20
+  statement_timeout = 0
+  restore {
+    source_instance_id = cmccloudv2_managed_postgresql_instance.main.id
+    pitr_time          = "2026-07-01 20:00:00+07:00"
+  }`),
+			Check: settingAttrs("cmccloudv2_managed_postgresql_instance.copy", "0", "3000", "0", "20000"),
+		},
+	)
+}
+
 func TestManagedPostgresqlInstanceRestore(t *testing.T) {
 	f := newFakePostgresqlAPI(t)
 	source := pgMain("volume_size = 40\nenable_audit = true\nbackup_creation_cron = \"0 3 * * *\"")
